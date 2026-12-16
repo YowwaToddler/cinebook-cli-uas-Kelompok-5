@@ -2,12 +2,39 @@ package main
 
 import "fmt"
 
-func main() {
-	// jumlah film disimpan di const biar gampang kalau nanti mau ditambah
-	const jmlFilm = 10
+// paksa user input integer yang valid; kalau salah ketik huruf, bersihin buffer biar ga infinite loop
+func bacaInt(prompt string) int {
+	var val int
+	var buang string
+	for {
+		fmt.Print(prompt)
+		_, err := fmt.Scan(&val)
+		if err == nil {
+			return val
+		}
+		fmt.Scanln(&buang)
+		fmt.Println("Input harus berupa angka.")
+	}
+}
 
-	// indeks array films dan kursi saling berpasangan (indeks 0 = film pertama)
-	films := [jmlFilm]string{
+// sama kayak bacaInt, khusus buat nominal desimal/uang
+func bacaFloat(prompt string) float64 {
+	var val float64
+	var buang string
+	for {
+		fmt.Print(prompt)
+		_, err := fmt.Scan(&val)
+		if err == nil {
+			return val
+		}
+		fmt.Scanln(&buang)
+		fmt.Println("Nominal harus berupa angka.")
+	}
+}
+
+func main() {
+	// array film dan kursi dibikin paralel, indeks 0-9 saling berpasangan
+	film := [10]string{
 		"Interstellar (Re-Release)",
 		"Spider-Man: Beyond",
 		"Agak Laen 2",
@@ -19,154 +46,115 @@ func main() {
 		"Pengabdi Setan 3",
 		"Toy Story 5",
 	}
+	kursi := [10]int{30, 25, 20, 35, 40, 50, 20, 30, 25, 20}
 
-	kursi := [jmlFilm]int{30, 25, 20, 35, 40, 50, 20, 30, 25, 20}
-
-	// variabel rekap ditaruh di luar loop biar nilainya nggak ke-reset tiap ganti pembeli
-	var totalTrx, totalTiket int
+	// ditaruh di luar loop utama biar data rekap terus keakumulasi antar transaksi
+	var trx, tiketTerjual int
 	var omzet float64
-	jalan := true // kontrol loop utama (bool)
+	var selesai bool
 
-	fmt.Println("=== CineBook CLI ===")
-
-	// loop utama, jalan terus selama user masih mau transaksi
-	for jalan {
-		// cek dulu total semua kursi, kalau 0 semua langsung berhenti
-		sisaSemua := 0
-		for i := 0; i < jmlFilm; i++ {
-			sisaSemua += kursi[i]
+	for !selesai {
+		// cek akumulasi kursi semua studio; kalau 0 semua langsung tutup kasir
+		totalKursi := 0
+		for i := 0; i < len(film); i++ {
+			totalKursi += kursi[i]
 		}
-		if sisaSemua == 0 {
+		if totalKursi == 0 {
 			fmt.Println("\nSemua tiket hari ini sudah habis.")
 			break
 		}
 
-		// tampilkan menu film, %2d biar nomor sejajar, %-26s biar judul rata kiri
-		fmt.Println("\nDaftar Film:")
-		for i := 0; i < jmlFilm; i++ {
+		// render menu film sekaligus tandain yang stoknya habis
+		fmt.Println("\n--- CINEBOOK BIOSKOP ---")
+		for i := 0; i < len(film); i++ {
 			if kursi[i] == 0 {
-				fmt.Printf("%2d. %-26s [HABIS]\n", i+1, films[i])
+				fmt.Printf("%2d. %-26s [HABIS]\n", i+1, film[i])
 			} else {
-				fmt.Printf("%2d. %-26s (%d kursi)\n", i+1, films[i], kursi[i])
+				fmt.Printf("%2d. %-26s (%d kursi)\n", i+1, film[i], kursi[i])
 			}
 		}
 
-		// variabel lokal per transaksi
-		var nama, jawab, ketHari string
-		var pilih, idx, hari, qty int
+		var nama, jenisHari, jawab string
+		var pilih, idx, hari, jumlah int
 		var harga, subtotal, diskon, total, bayar, kembali float64
-		var pelajar bool
+		var isPelajar bool
 
-		fmt.Print("\nNama pemesan (1 kata): ")
+		fmt.Print("\nNama pemesan: ")
 		fmt.Scan(&nama)
 
-		// validasi pilih film (loop terus sampai input benar)
+		// validasi range 1-10, ubah ke indeks 0-9, lalu cek ketersediaan kursinya
 		for {
-			fmt.Printf("Pilih film (1-%d): ", jmlFilm)
-			// cek error kalau user malah ketik huruf bukan angka
-			if _, err := fmt.Scan(&pilih); err != nil {
-				var dump string
-				fmt.Scanln(&dump) // buang sisa karakter salah di buffer biar nggak infinite loop
-				fmt.Println("Input harus angka.")
+			pilih = bacaInt("Pilih nomor film (1-10): ")
+			if pilih < 1 || pilih > 10 {
+				fmt.Println("Nomor film harus 1 sampai 10.")
 				continue
 			}
-
-			if pilih < 1 || pilih > jmlFilm {
-				fmt.Printf("Pilih angka 1 sampai %d.\n", jmlFilm)
-				continue
-			}
-
-			idx = pilih - 1 // ubah nomor menu (1-10) jadi indeks array (0-9)
+			idx = pilih - 1
 			if kursi[idx] == 0 {
-				fmt.Println("Kursi film ini habis, pilih yang lain.")
-				continue
-			}
-			break // input valid, keluar dari loop validasi
-		}
-
-		// validasi pilih hari pakai switch biar lebih rapi dari if-else
-		for {
-			fmt.Print("Hari (1. Weekday 35rb / 2. Weekend 50rb): ")
-			if _, err := fmt.Scan(&hari); err != nil {
-				var dump string
-				fmt.Scanln(&dump)
-				fmt.Println("Input harus angka 1 atau 2.")
-				continue
-			}
-
-			switch hari {
-			case 1:
-				ketHari = "Weekday"
-				harga = 35000
-			case 2:
-				ketHari = "Weekend"
-				harga = 50000
-			default:
-				fmt.Println("Pilihan cuma 1 atau 2.")
+				fmt.Println("Kursi film ini sudah habis.")
 				continue
 			}
 			break
 		}
 
-		// validasi jumlah tiket, nggak boleh <= 0 atau lebih dari sisa kursi
+		// mapping pilihan hari ke tarif dasar tiket
 		for {
-			fmt.Printf("Jumlah tiket (maks %d): ", kursi[idx])
-			if _, err := fmt.Scan(&qty); err != nil {
-				var dump string
-				fmt.Scanln(&dump)
-				fmt.Println("Masukkan angka bulat.")
-				continue
+			hari = bacaInt("Hari (1. Weekday 35rb | 2. Weekend 50rb): ")
+			if hari == 1 {
+				jenisHari = "Weekday"
+				harga = 35000
+				break
+			} else if hari == 2 {
+				jenisHari = "Weekend"
+				harga = 50000
+				break
 			}
+			fmt.Println("Pilih 1 atau 2.")
+		}
 
-			if qty <= 0 {
-				fmt.Println("Minimal pesan 1 tiket.")
-			} else if qty > kursi[idx] {
-				fmt.Printf("Kursi nggak cukup, sisa %d.\n", kursi[idx])
+		// jumlah tiket wajib > 0 dan ga boleh lebih dari sisa kursi studio
+		for {
+			jumlah = bacaInt("Jumlah tiket: ")
+			if jumlah <= 0 {
+				fmt.Println("Minimal beli 1 tiket.")
+			} else if jumlah > kursi[idx] {
+				fmt.Printf("Sisa kursi hanya %d.\n", kursi[idx])
 			} else {
 				break
 			}
 		}
 
-		// validasi status pelajar buat ngisi variabel bool
+		// konversi input string y/n jadi boolean
 		for {
 			fmt.Print("Kartu pelajar? Diskon 15% (y/n): ")
 			fmt.Scan(&jawab)
 			if jawab == "y" || jawab == "Y" {
-				pelajar = true
+				isPelajar = true
 				break
 			} else if jawab == "n" || jawab == "N" {
-				pelajar = false
+				isPelajar = false
 				break
 			}
-			fmt.Println("Ketik y atau n.")
+			fmt.Println("Masukkan y atau n.")
 		}
 
-		// qty (int) harus di-cast ke float64 dulu sebelum dikali harga (float64)
-		subtotal = float64(qty) * harga
-
-		// pakai dua if terpisah biar diskon pelajar dan rombongan bisa digabung
-		if pelajar {
+		// jumlah di-cast ke float64 biar bisa dikali harga; pakai dua if terpisah supaya diskon bisa numpuk
+		subtotal = float64(jumlah) * harga
+		if isPelajar {
 			diskon += subtotal * 0.15
 		}
-		if qty >= 4 {
+		if jumlah >= 4 {
 			diskon += subtotal * 0.10
 		}
 		total = subtotal - diskon
 
-		// %.0f buat tampilkan float tanpa angka di belakang koma
 		fmt.Printf("\nSubtotal : Rp%.0f\n", subtotal)
 		fmt.Printf("Diskon   : Rp%.0f\n", diskon)
 		fmt.Printf("Total    : Rp%.0f\n", total)
 
-		// validasi uang bayar biar nggak kurang dari total
+		// tahan di loop pembayaran sampai nominal uang >= total bayar
 		for {
-			fmt.Print("Uang bayar: Rp")
-			if _, err := fmt.Scan(&bayar); err != nil {
-				var dump string
-				fmt.Scanln(&dump)
-				fmt.Println("Nominal harus angka.")
-				continue
-			}
+			bayar = bacaFloat("Uang bayar: Rp")
 			if bayar < total {
 				fmt.Printf("Uang kurang Rp%.0f.\n", total-bayar)
 				continue
@@ -175,49 +163,49 @@ func main() {
 			break
 		}
 
-		// update sisa kursi film dan tambah data rekap harian
-		kursi[idx] -= qty
-		totalTrx++
-		totalTiket += qty
+		// potong stok kursi dan akumulasi data ke rekap harian
+		kursi[idx] -= jumlah
+		trx++
+		tiketTerjual += jumlah
 		omzet += total
 
-		// cetak struk tiket sederhana (%t untuk menampilkan tipe bool)
-		fmt.Println("\n---------------------------------")
-		fmt.Println("          TIKET BIOSKOP          ")
-		fmt.Println("---------------------------------")
-		fmt.Printf("Pemesan : %s\n", nama)
-		fmt.Printf("Film    : %s\n", films[idx])
-		fmt.Printf("Hari    : %s\n", ketHari)
-		fmt.Printf("Jumlah  : %d tiket\n", qty)
-		fmt.Printf("Pelajar : %t\n", pelajar)
-		fmt.Println("---------------------------------")
-		fmt.Printf("Total   : Rp%.0f\n", total)
-		fmt.Printf("Bayar   : Rp%.0f\n", bayar)
-		fmt.Printf("Kembali : Rp%.0f\n", kembali)
-		fmt.Println("---------------------------------")
+		fmt.Println("\n--- STRUK PEMBAYARAN ---")
+		fmt.Printf("No. TRX  : TRX-%03d\n", trx)
+		fmt.Printf("Pemesan  : %s\n", nama)
+		fmt.Printf("Studio   : %d\n", idx+1)
+		fmt.Printf("Film     : %s\n", film[idx])
+		fmt.Printf("Hari     : %s\n", jenisHari)
+		fmt.Printf("Tiket    : %d x Rp%.0f\n", jumlah, harga)
+		// baris diskon cuma dicetak kalau memang dapat potongan
+		if diskon > 0 {
+			fmt.Printf("Diskon   : -Rp%.0f\n", diskon)
+		}
+		fmt.Printf("Total    : Rp%.0f\n", total)
+		fmt.Printf("Tunai    : Rp%.0f\n", bayar)
+		fmt.Printf("Kembali  : Rp%.0f\n", kembali)
+		fmt.Println("------------------------")
 
-		// konfirmasi lanjut transaksi atau keluar ke rekap harian
+		// kalau 'y' cukup break buat lanjut iterasi berikutnya, kalau 'n' set flag selesai
 		for {
 			fmt.Print("\nTransaksi lagi? (y/n): ")
 			fmt.Scan(&jawab)
 			if jawab == "y" || jawab == "Y" {
-				jalan = true
 				break
 			} else if jawab == "n" || jawab == "N" {
-				jalan = false
+				selesai = true
 				break
 			}
-			fmt.Println("Ketik y atau n.")
+			fmt.Println("Masukkan y atau n.")
 		}
 	}
 
-	// rekap akhir sebelum program tutup
-	fmt.Println("\n=== Rekap Harian ===")
-	fmt.Printf("Transaksi : %d\n", totalTrx)
-	fmt.Printf("Terjual   : %d tiket\n", totalTiket)
+	// laporan akhir setelah loop kasir berhenti
+	fmt.Println("\n--- REKAP HARIAN ---")
+	fmt.Printf("Transaksi : %d\n", trx)
+	fmt.Printf("Terjual   : %d tiket\n", tiketTerjual)
 	fmt.Printf("Omzet     : Rp%.0f\n", omzet)
 	fmt.Println("\nSisa Kursi:")
-	for i := 0; i < jmlFilm; i++ {
-		fmt.Printf("%2d. %-26s : %d\n", i+1, films[i], kursi[i])
+	for i := 0; i < len(film); i++ {
+		fmt.Printf("%2d. %-26s : %d\n", i+1, film[i], kursi[i])
 	}
 }
